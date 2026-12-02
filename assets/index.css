@@ -1,0 +1,152 @@
+/* Fonts */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/assets/fonts/instrument-serif-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("/assets/fonts/instrument-serif-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("/assets/fonts/source-sans-3.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 200 900;
+  font-display: swap;
+}
+
+/* Theme and base styles */
+
+:root {
+  color-scheme: light;
+  --ink: #123328;
+  --line: #d6dfd9;
+  --display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  color: var(--ink);
+  background: white;
+  font-family: "Source Sans 3", var(--font-sans);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body { margin: 0; }
+
+h1 {
+  margin: 0 0 var(--size-6);
+  font: normal clamp(2.5rem, 6vw, 3.75rem)/1.06 var(--display);
+  letter-spacing: -.035em;
+}
+
+:focus-visible {
+  outline: 2px solid #28734d;
+  outline-offset: 3px;
+}
+
+/* Shared components */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--size-2);
+}
+
+.mark {
+  width: 4rem;
+  height: 4rem;
+  flex: none;
+  background-color: currentColor;
+  mask: url("/assets/charter.svg") center / contain no-repeat;
+}
+
+.wordmark {
+  display: block;
+  font: normal 1.9rem/1 var(--display);
+}
+
+button {
+  border: 1px solid var(--line);
+  background: white;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-round);
+  padding: .65rem 1rem;
+  font-weight: 600;
+}
+
+button:hover { background: #f2f6f3; }
+
+/* Login */
+
+.login {
+  width: min(100% - 2.5rem, 25rem);
+  margin-inline: auto;
+  padding-block: clamp(3rem, 13vh, 9rem);
+}
+
+.login .brand { margin-block-end: var(--size-8); }
+
+.login form {
+  display: grid;
+  gap: var(--size-2);
+}
+
+.login label { font-weight: 600; }
+
+.login input {
+  min-width: 0;
+  margin-block-end: var(--size-3);
+  padding: .75rem .9rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: white;
+  color: inherit;
+  font: inherit;
+}
+
+.login .primary {
+  margin-block-start: var(--size-2);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: white;
+  padding-block: .85rem;
+}
+
+.login .primary:hover { background: #205440; }
+
+.login .notice {
+  margin: 0 0 var(--size-4);
+  color: #872d22;
+}
+
+/* Dashboard */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--size-2);
+  border-block-end: 1px solid var(--line);
+  padding: var(--size-2) clamp(1rem, 4vw, 4rem);
+}
+
+.operator {
+  display: flex;
+  align-items: center;
+  gap: var(--size-3);
+}
+
+.operator span { overflow-wrap: anywhere; }
+.operator button { white-space: nowrap; }
+
+.dashboard { padding: var(--size-8) clamp(1.25rem, 6vw, 6rem); }

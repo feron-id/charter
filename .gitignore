@@ -11,3 +11,6 @@ devenv.local.yaml
 # rust
 
 target/
+
+# charter
+/charter.toml
