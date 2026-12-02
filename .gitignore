@@ -13,5 +13,6 @@ devenv.local.yaml
 target/
 
 # charter
+
 /charter.toml
 /issuer-keys/
