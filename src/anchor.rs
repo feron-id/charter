@@ -1,10 +1,13 @@
 use std::{fs, path::Path, time::Duration};
 
 use anchor_client::{
-    ClientError, EventRequest, InceptionRequest, QueryResult, RpcClient, TrustedChain,
-    VerificationPolicy,
+    ClientError, EventRequest, HistoryResult, InceptionRequest, QueryResult, RpcClient,
+    TrustedChain, VerificationPolicy,
 };
-use anchor_identity::{EventAuthorization, IdentityId, IdentityState, KeySignature, PublicKey};
+use anchor_identity::{
+    CredentialHash, EventAuthorization, IdentityAction, IdentityId, IdentityState, KeySignature,
+    PublicKey,
+};
 use anyhow::{Context, ensure};
 use url::Url;
 
@@ -48,6 +51,20 @@ impl Connection {
         anchor_client::query(&self.client, &self.trusted, &self.policy, id).await
     }
 
+    /// Replays the issuer's signed history against its verified Anchor state.
+    pub(crate) async fn history(&self, id: IdentityId) -> Result<HistoryResult, ClientError> {
+        anchor_client::history(&self.client, &self.trusted, &self.policy, id).await
+    }
+
+    /// Prepares a hash commitment using the node's current identity head.
+    pub(crate) async fn prepare_credential_commitment(
+        &self,
+        id: IdentityId,
+        hash: CredentialHash,
+    ) -> Result<EventRequest, ClientError> {
+        anchor_client::prepare_commit_credential(&self.client, id, hash).await
+    }
+
     /// Prepares an assertion-key authorization that extends the caller's verified state.
     pub(crate) async fn prepare_assertion_authorization(
         &self,
@@ -59,8 +76,7 @@ impl Connection {
                 .await?;
 
         ensure!(
-            request.event().previous() == state.latest_event()
-                && Some(request.event().sequence()) == state.sequence().checked_next(),
+            extends_verified_head(&request, state),
             "Anchor identity advanced since verification"
         );
 
@@ -98,4 +114,18 @@ impl Connection {
         )
         .await
     }
+}
+
+/// Checks that an event extends the exact state proven by Anchor.
+pub(crate) fn extends_verified_head(request: &EventRequest, state: &IdentityState) -> bool {
+    request.event().identity() == state.id()
+        && request.event().previous() == state.latest_event()
+        && Some(request.event().sequence()) == state.sequence().checked_next()
+}
+
+/// Checks for an exact credential hash in a verified history.
+pub(crate) fn has_commitment(history: &HistoryResult, hash: &CredentialHash) -> bool {
+    history.events.iter().filter_map(|event| event.as_ordinary()).any(|event| {
+        matches!(event.event().action(), IdentityAction::CommitCredential(commitment) if commitment.credential() == hash)
+    })
 }

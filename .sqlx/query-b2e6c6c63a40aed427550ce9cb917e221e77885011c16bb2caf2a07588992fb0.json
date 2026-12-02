@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE credential_templates\nSET title = $2, validity_days = $3\nWHERE id = $1;\n",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b2e6c6c63a40aed427550ce9cb917e221e77885011c16bb2caf2a07588992fb0"
+}

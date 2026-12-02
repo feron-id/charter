@@ -16,11 +16,53 @@ pub(crate) struct AnchorSettings {
     pub genesis: PathBuf,
 }
 
+#[derive(Deserialize)]
+struct AnchorConfig {
+    anchor_rpc_url: Option<String>,
+    anchor_genesis: Option<PathBuf>,
+}
+
+impl AnchorSettings {
+    /// Reads Anchor settings without loading operator credentials or connecting to Postgres.
+    pub(crate) fn for_verification(
+        node: Option<String>,
+        genesis: Option<PathBuf>,
+    ) -> anyhow::Result<Self> {
+        if let (Some(rpc_url), Some(genesis)) = (&node, &genesis) {
+            return Ok(Self {
+                rpc_url: rpc_url.clone(),
+                genesis: genesis.clone(),
+            });
+        }
+
+        let mut settings: AnchorConfig =
+            config_file().extract().context("reading Anchor settings")?;
+        settings.anchor_rpc_url = node.or(settings.anchor_rpc_url);
+        settings.anchor_genesis = genesis.or(settings.anchor_genesis);
+
+        settings
+            .into_settings()
+            .context("configure anchor_genesis or pass --genesis")
+    }
+}
+
+impl AnchorConfig {
+    fn into_settings(self) -> Option<AnchorSettings> {
+        self.anchor_genesis.map(|genesis| AnchorSettings {
+            rpc_url: self
+                .anchor_rpc_url
+                .unwrap_or_else(|| DEFAULT_RPC_URL.to_owned()),
+            genesis,
+        })
+    }
+}
+
 pub(crate) struct Config {
     pub listen: SocketAddr,
     pub origin: String,
     pub secure_cookies: bool,
     pub redis_url: String,
+    pub database_url: String,
     pub issuer_did: Option<String>,
     pub issuer_assertion_key: Option<PathBuf>,
     pub anchor: Option<AnchorSettings>,
@@ -32,10 +74,11 @@ struct Settings {
     listen: SocketAddr,
     origin: Url,
     redis_url: String,
+    database_url: String,
     issuer_did: Option<String>,
     issuer_assertion_key: Option<PathBuf>,
-    anchor_rpc_url: Option<String>,
-    anchor_genesis: Option<PathBuf>,
+    #[serde(flatten)]
+    anchor: AnchorConfig,
     accounts: HashMap<String, Account>,
 }
 
@@ -47,17 +90,12 @@ struct Account {
 impl Config {
     /// Loads the account roster and validates every referenced Argon2id hash before startup.
     pub(crate) fn load() -> anyhow::Result<Self> {
-        let path = env::var_os("CHARTER_CONFIG").unwrap_or_else(|| "charter.toml".into());
-
-        let settings: Settings = Figment::new()
-            .merge(Toml::file_exact(path))
-            .extract()
-            .map_err(|error| {
-                anyhow::anyhow!(
-                    "invalid Charter configuration field: {}",
-                    error.path.join(".")
-                )
-            })?;
+        let settings: Settings = config_file().extract().map_err(|error| {
+            anyhow::anyhow!(
+                "invalid Charter configuration field: {}",
+                error.path.join(".")
+            )
+        })?;
 
         ensure!(
             settings.origin.host().is_some()
@@ -80,13 +118,6 @@ impl Config {
                     && settings.listen.ip().is_loopback()),
             "HTTPS is required outside loopback development"
         );
-
-        let anchor = settings.anchor_genesis.map(|genesis| AnchorSettings {
-            rpc_url: settings
-                .anchor_rpc_url
-                .unwrap_or_else(|| DEFAULT_RPC_URL.to_owned()),
-            genesis,
-        });
 
         let mut accounts = HashMap::new();
 
@@ -121,10 +152,17 @@ impl Config {
             origin: settings.origin.origin().ascii_serialization(),
             secure_cookies,
             redis_url: settings.redis_url,
+            database_url: settings.database_url,
             issuer_did: settings.issuer_did,
             issuer_assertion_key: settings.issuer_assertion_key,
-            anchor,
+            anchor: settings.anchor.into_settings(),
             accounts,
         })
     }
+}
+
+fn config_file() -> Figment {
+    let path = env::var_os("CHARTER_CONFIG").unwrap_or_else(|| "charter.toml".into());
+
+    Figment::new().merge(Toml::file_exact(path))
 }

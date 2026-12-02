@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n    id, template_id, title, issuer_did, subject_did, issued_at, expires_at,\n    jwt, hash, committed_at, download_token, download_expires_at\nFROM issued_credentials\nWHERE id = $1;\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "template_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "template_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "issuer_did",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "issuer_did"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "subject_did",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "subject_did"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "issued_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "issued_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "jwt",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "jwt"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "hash"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "committed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "committed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "download_token",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "download_token"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "download_expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "download_expires_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "43edcc2b6bd8bd70871b29eeae54ccf318d4a0055ffe050f09e6d007c73afdfd"
+}

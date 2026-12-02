@@ -1,3 +1,4 @@
+pub(crate) mod credentials;
 mod issuer;
 
 use maud::{DOCTYPE, Markup, html};
@@ -36,15 +37,7 @@ pub(crate) fn dashboard(issuer_did: Option<&str>, readiness: &Readiness) -> Mark
     page(
         "Dashboard",
         html! {
-            header.topbar {
-                (brand())
-
-                div.operator {
-                    form method="post" action="/logout" {
-                        button type="submit" { "Sign out" }
-                    }
-                }
-            }
+            (operator_header())
 
             main.dashboard {
                 h1 { "Dashboard" }
@@ -53,6 +46,23 @@ pub(crate) fn dashboard(issuer_did: Option<&str>, readiness: &Readiness) -> Mark
             }
         },
     )
+}
+
+fn operator_header() -> Markup {
+    html! {
+        header.topbar {
+            a.home-link href="/" aria-label="Charter dashboard" { (brand()) }
+
+            nav.operator-nav aria-label="Operator navigation" {
+                a href="/templates" { "Templates" }
+                a href="/credentials" { "Issued credentials" }
+            }
+
+            form.sign-out method="post" action="/logout" {
+                button type="submit" { "Sign out" }
+            }
+        }
+    }
 }
 
 fn page(title: &str, body: Markup) -> Markup {

@@ -1,5 +1,6 @@
 mod hash_pass;
 mod init_issuer;
+mod verify;
 
 use std::path::PathBuf;
 
@@ -21,6 +22,17 @@ enum Command {
     Serve,
     /// Prompts for a password and prints its Argon2id hash.
     HashPass,
+    /// Verifies a credential JWT against Anchor.
+    Verify {
+        /// File containing the compact credential JWT.
+        jwt: PathBuf,
+        /// Anchor RPC endpoint, overriding Charter's configuration.
+        #[arg(long)]
+        node: Option<Url>,
+        /// Trusted genesis file, overriding Charter's configuration.
+        #[arg(long)]
+        genesis: Option<PathBuf>,
+    },
     /// Sets up an issuer on Anchor and prints its Charter configuration.
     InitIssuer {
         /// Anchor's CometBFT RPC endpoint.
@@ -39,6 +51,7 @@ enum Command {
 pub(crate) async fn run() -> anyhow::Result<()> {
     match Cli::parse().command {
         Some(Command::HashPass) => hash_pass::run(),
+        Some(Command::Verify { jwt, node, genesis }) => verify::run(&jwt, node, genesis).await,
         Some(Command::InitIssuer {
             node,
             genesis,

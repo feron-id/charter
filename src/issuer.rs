@@ -12,6 +12,7 @@ pub(crate) struct Issuer {
     anchor: Result<Option<Arc<Connection>>, ()>,
     signer: Result<Option<SigningKey>, ()>,
     checks: Arc<Semaphore>,
+    issuance: Arc<Semaphore>,
 }
 
 pub(crate) enum Readiness {
@@ -62,6 +63,7 @@ impl Issuer {
             anchor,
             signer,
             checks: Arc::new(Semaphore::new(4)),
+            issuance: Arc::new(Semaphore::new(1)),
         }
     }
 
@@ -157,3 +159,4 @@ impl Issuer {
         }
     }
 }
+mod credentials;

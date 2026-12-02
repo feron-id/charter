@@ -1,17 +1,13 @@
-use std::{collections::HashMap, sync::Arc, time::Duration};
+use std::{collections::HashMap, sync::Arc};
 
 use argon2::{Argon2, PasswordHash, PasswordVerifier};
-use rand::{TryRng, rngs::SysRng};
-use redis::{AsyncCommands, AsyncConnectionConfig, aio::MultiplexedConnection};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
-
-pub(crate) const SESSION_SECONDS: u64 = 8 * 60 * 60;
 
 #[derive(Clone)]
 pub(crate) struct Auth {
     accounts: Arc<HashMap<String, String>>,
-    redis: redis::Client,
     password_workers: Arc<Semaphore>,
 }
 
@@ -22,11 +18,10 @@ pub(crate) enum PasswordError {
 }
 
 impl Auth {
-    /// Creates the authentication service. Redis connections are opened on demand.
-    pub(crate) fn new(accounts: HashMap<String, String>, redis: redis::Client) -> Self {
+    /// Creates the authentication service.
+    pub(crate) fn new(accounts: HashMap<String, String>) -> Self {
         Self {
             accounts: Arc::new(accounts),
-            redis,
             password_workers: Arc::new(Semaphore::new(2)),
         }
     }
@@ -65,60 +60,30 @@ impl Auth {
         .map_err(PasswordError::Worker)
     }
 
-    /// Stores an expiring session tied to the account's current password hash.
-    pub(crate) async fn create_session(&self, username: &str) -> redis::RedisResult<String> {
-        let mut random = [0_u8; 32];
-        SysRng
-            .try_fill_bytes(&mut random)
-            .expect("failed to generate a session ID");
+    /// Captures the account and password fingerprint after successful verification.
+    pub(crate) fn operator_session(&self, username: String) -> OperatorSession {
+        let password_fingerprint = fingerprint(&self.accounts[&username]);
 
-        let id = hex::encode(random);
-        let fingerprint = fingerprint(&self.accounts[username]);
-        let value = format!("{fingerprint}:{username}");
-
-        self.connection()
-            .await?
-            .set_ex::<_, _, ()>(key(&id), value, SESSION_SECONDS)
-            .await?;
-
-        Ok(id)
+        OperatorSession {
+            username,
+            password_fingerprint,
+        }
     }
 
-    /// Resolves a session only while its account and configured password hash still match.
-    pub(crate) async fn session_user(&self, id: &str) -> redis::RedisResult<Option<String>> {
-        let value: Option<String> = self.connection().await?.get(key(id)).await?;
-
-        Ok(value.and_then(|value| {
-            let (version, username) = value.split_once(':')?;
-            let hash = self.accounts.get(username)?;
-
-            (version == fingerprint(hash)).then(|| username.to_owned())
-        }))
+    /// Checks that a session still matches the configured account and password.
+    pub(crate) fn is_current(&self, session: &OperatorSession) -> bool {
+        self.accounts
+            .get(&session.username)
+            .is_some_and(|hash| fingerprint(hash) == session.password_fingerprint)
     }
+}
 
-    /// Deletes a session so subsequent requests using its cookie require sign-in.
-    pub(crate) async fn delete_session(&self, id: &str) -> redis::RedisResult<()> {
-        self.connection().await?.del(key(id)).await
-    }
-
-    async fn connection(&self) -> redis::RedisResult<MultiplexedConnection> {
-        let timeout = Some(Duration::from_secs(2));
-        let config = AsyncConnectionConfig::new()
-            .set_connection_timeout(timeout)
-            .set_response_timeout(timeout);
-
-        self.redis
-            .get_multiplexed_async_connection_with_config(&config)
-            .await
-    }
+#[derive(Deserialize, Serialize)]
+pub(crate) struct OperatorSession {
+    username: String,
+    password_fingerprint: String,
 }
 
 fn fingerprint(hash: &str) -> String {
     hex::encode(Sha256::digest(hash.as_bytes()))
-}
-
-fn key(id: &str) -> String {
-    let digest = hex::encode(Sha256::digest(id.as_bytes()));
-
-    format!("charter:session:{digest}")
 }

@@ -9,7 +9,7 @@ Get that installed, and then:
 
 ```sh
 devenv shell # Activate the development environment.
-devenv up    # Start local dependencies (Redis, Postgres, etc.).
+devenv up    # Start Redis and Postgres.
 ```
 
 ### Signing in
@@ -25,13 +25,27 @@ Run `cargo run` and sign in as `operator` at [`http://127.0.0.1:3000`](http://12
 
 ### Setting up an issuer
 
-With an Anchor node running and its trusted genesis file on hand, run:
+With an [Anchor](https://github.com/feron-id/anchor) node running and its trusted genesis file on hand, run:
+
 ```sh
 cargo run -- init-issuer --keys-dir ./issuer-keys --genesis /path/to/genesis.json
 ```
 
 Paste the emitted TOML above `[accounts.operator]` in `charter.toml`,
 replacing any existing issuer and Anchor settings.
+
+### Issuing a credential
+
+Open **Templates**, save a title and optional default validity period, then
+choose **Issue** and enter the recipient DID. **Issued credentials** shows the
+Anchor commitment status and a 15-minute download link once verified.
+
+```sh
+cargo run -- verify credential.jwt
+```
+
+Verification uses the configured trusted genesis and Anchor RPC URL. Use
+`--genesis` and `--node` to verify against another Anchor network.
 
 ## → Status
 

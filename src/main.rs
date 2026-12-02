@@ -2,6 +2,8 @@ mod anchor;
 mod auth;
 mod cli;
 mod config;
+mod credential;
+mod db;
 mod issuer;
 mod keys;
 mod views;
@@ -24,7 +26,7 @@ async fn serve() -> anyhow::Result<()> {
         .await
         .context("binding Charter's HTTP listener")?;
 
-    let app = web::router(config)?;
+    let app = web::router(config).await?;
 
     tracing::info!(address = %listener.local_addr()?, "starting Charter");
 
