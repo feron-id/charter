@@ -1,10 +1,6 @@
 { pkgs, ... }:
 {
-  packages = [
-    pkgs.just
-    pkgs.libargon2
-    pkgs.openssl
-  ];
+  packages = [ pkgs.just ];
 
   languages.rust = {
     enable = true;

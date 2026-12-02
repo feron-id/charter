@@ -18,10 +18,20 @@ devenv up    # Start local dependencies (Redis, Postgres, etc.).
 cp example/charter.toml charter.toml
 
 # Generate a hash for the operator account.
-CHARTER_OPERATOR_PASSWORD_HASH="$(read -rp 'Password: ' password && printf '%s' "$password" | argon2 "$(openssl rand -hex 16)" -id -t 2 -k 19456 -p 1 -e)" && export CHARTER_OPERATOR_PASSWORD_HASH
+CHARTER_OPERATOR_PASSWORD_HASH="$(cargo run --quiet -- hash-pass)" && export CHARTER_OPERATOR_PASSWORD_HASH
 ```
 
-Sign in as `operator` at [`http://127.0.0.1:3000`](http://127.0.0.1:3000) with the password you entered.
+Run `cargo run` and sign in as `operator` at [`http://127.0.0.1:3000`](http://127.0.0.1:3000) with the password you entered.
+
+### Setting up an issuer
+
+With an Anchor node running and its trusted genesis file on hand, run:
+```sh
+cargo run -- init-issuer --keys-dir ./issuer-keys --genesis /path/to/genesis.json
+```
+
+Paste the emitted TOML above `[accounts.operator]` in `charter.toml`,
+replacing any existing issuer and Anchor settings.
 
 ## → Status
 

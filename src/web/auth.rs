@@ -21,20 +21,11 @@ struct Credentials {
     password: String,
 }
 
-/// Registers the sign-in, sign-out, and protected dashboard routes.
+/// Registers the sign-in and sign-out routes.
 pub(super) fn routes() -> Router<App> {
     Router::new()
-        .route("/", get(dashboard))
         .route("/login", get(login_page).post(login))
         .route("/logout", post(logout))
-}
-
-async fn dashboard(State(app): State<App>, headers: HeaderMap) -> Response {
-    match signed_in_user(&app, &headers).await {
-        Ok(Some(_)) => views::dashboard().into_response(),
-        Ok(None) => Redirect::to("/login").into_response(),
-        Err(error) => redis_unavailable(error),
-    }
 }
 
 async fn login_page(State(app): State<App>, headers: HeaderMap) -> Response {
@@ -103,7 +94,11 @@ async fn logout(State(app): State<App>, headers: HeaderMap) -> Response {
     redirect_with_cookie("/login", session_cookie(&app, String::new(), 0))
 }
 
-async fn signed_in_user(app: &App, headers: &HeaderMap) -> redis::RedisResult<Option<String>> {
+/// Resolves the current session cookie against the configured accounts.
+pub(super) async fn signed_in_user(
+    app: &App,
+    headers: &HeaderMap,
+) -> redis::RedisResult<Option<String>> {
     match session_id(app, headers) {
         Some(id) => app.auth.session_user(&id).await,
         None => Ok(None),
@@ -155,7 +150,8 @@ fn redirect_with_cookie(path: &str, cookie: Cookie<'static>) -> Response {
         .into_response()
 }
 
-fn redis_unavailable(error: redis::RedisError) -> Response {
+/// Logs a session-store failure and returns a generic service error.
+pub(super) fn redis_unavailable(error: redis::RedisError) -> Response {
     tracing::warn!(kind = ?error.kind(), "Redis session operation failed");
 
     (

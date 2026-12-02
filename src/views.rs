@@ -1,4 +1,8 @@
+mod issuer;
+
 use maud::{DOCTYPE, Markup, html};
+
+use crate::issuer::Readiness;
 
 /// Renders the operator sign-in form and any credential error.
 pub(crate) fn login(error: Option<&str>) -> Markup {
@@ -27,8 +31,8 @@ pub(crate) fn login(error: Option<&str>) -> Markup {
     )
 }
 
-/// Renders the dashboard shell for the authenticated operator.
-pub(crate) fn dashboard() -> Markup {
+/// Renders the authenticated dashboard with the current issuer readiness.
+pub(crate) fn dashboard(issuer_did: Option<&str>, readiness: &Readiness) -> Markup {
     page(
         "Dashboard",
         html! {
@@ -44,6 +48,8 @@ pub(crate) fn dashboard() -> Markup {
 
             main.dashboard {
                 h1 { "Dashboard" }
+
+                (issuer::panel(issuer_did, readiness))
             }
         },
     )

@@ -1,19 +1,29 @@
-use std::{collections::HashMap, env, net::SocketAddr};
+use std::{collections::HashMap, env, net::SocketAddr, path::PathBuf};
 
 use anyhow::{Context, ensure};
 use argon2::{Params, PasswordHash};
 use figment::{
     Figment,
-    providers::{Env, Format, Toml},
+    providers::{Format, Toml},
 };
 use serde::Deserialize;
 use url::Url;
+
+use crate::anchor::DEFAULT_RPC_URL;
+
+pub(crate) struct AnchorSettings {
+    pub rpc_url: String,
+    pub genesis: PathBuf,
+}
 
 pub(crate) struct Config {
     pub listen: SocketAddr,
     pub origin: String,
     pub secure_cookies: bool,
     pub redis_url: String,
+    pub issuer_did: Option<String>,
+    pub issuer_assertion_key: Option<PathBuf>,
+    pub anchor: Option<AnchorSettings>,
     pub accounts: HashMap<String, String>,
 }
 
@@ -22,6 +32,10 @@ struct Settings {
     listen: SocketAddr,
     origin: Url,
     redis_url: String,
+    issuer_did: Option<String>,
+    issuer_assertion_key: Option<PathBuf>,
+    anchor_rpc_url: Option<String>,
+    anchor_genesis: Option<PathBuf>,
     accounts: HashMap<String, Account>,
 }
 
@@ -37,7 +51,6 @@ impl Config {
 
         let settings: Settings = Figment::new()
             .merge(Toml::file_exact(path))
-            .merge(Env::prefixed("CHARTER_").only(&["listen", "origin", "redis_url"]))
             .extract()
             .map_err(|error| {
                 anyhow::anyhow!(
@@ -67,6 +80,13 @@ impl Config {
                     && settings.listen.ip().is_loopback()),
             "HTTPS is required outside loopback development"
         );
+
+        let anchor = settings.anchor_genesis.map(|genesis| AnchorSettings {
+            rpc_url: settings
+                .anchor_rpc_url
+                .unwrap_or_else(|| DEFAULT_RPC_URL.to_owned()),
+            genesis,
+        });
 
         let mut accounts = HashMap::new();
 
@@ -101,6 +121,9 @@ impl Config {
             origin: settings.origin.origin().ascii_serialization(),
             secure_cookies,
             redis_url: settings.redis_url,
+            issuer_did: settings.issuer_did,
+            issuer_assertion_key: settings.issuer_assertion_key,
+            anchor,
             accounts,
         })
     }

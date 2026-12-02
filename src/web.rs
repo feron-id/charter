@@ -1,5 +1,8 @@
 mod assets;
 mod auth;
+mod dashboard;
+
+use std::sync::Arc;
 
 use axum::{
     Router,
@@ -7,15 +10,17 @@ use axum::{
     http::{HeaderValue, header},
     middleware::{self, Next},
     response::Response,
+    routing::get,
 };
 
-use crate::{auth::Auth, config::Config};
+use crate::{auth::Auth, config::Config, issuer::Issuer};
 
 #[derive(Clone)]
 struct App {
     auth: Auth,
     origin: String,
     secure_cookies: bool,
+    issuer: Arc<Issuer>,
 }
 
 /// Builds the HTTP routes, with authentication required for the dashboard.
@@ -27,9 +32,15 @@ pub(crate) fn router(config: Config) -> anyhow::Result<Router> {
         auth: Auth::new(config.accounts, redis),
         origin: config.origin,
         secure_cookies: config.secure_cookies,
+        issuer: Arc::new(Issuer::new(
+            config.issuer_did,
+            config.anchor,
+            config.issuer_assertion_key.as_deref(),
+        )),
     };
 
     Ok(auth::routes()
+        .route("/", get(dashboard::show))
         .layer(DefaultBodyLimit::max(8192))
         .layer(middleware::from_fn(private_response))
         .merge(assets::routes())
