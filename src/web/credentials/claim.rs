@@ -35,7 +35,7 @@ async fn claim_headers(mut response: Response) -> Response {
 async fn claim(State(app): State<App>, Path(token): Path<Uuid>) -> Route {
     claimable_jwt(&app, token).await?;
 
-    Ok(views::claim(token).into_response())
+    Ok(views::claim(token, &app.origin).into_response())
 }
 
 async fn download(State(app): State<App>, Path(token): Path<Uuid>) -> Route {

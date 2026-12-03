@@ -414,3 +414,48 @@ button:hover { background: #f2f6f3; }
 @media (max-width: 36rem) {
   .credential-detail { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Public credential claim */
+
+.claim-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: min(100% - 2rem, 32rem);
+  min-height: 100dvh;
+  margin-inline: auto;
+  padding-block: var(--size-5);
+  text-align: center;
+}
+
+.claim-card {
+  margin: 0 auto var(--size-5);
+  width: min(100%, 22rem);
+  padding: var(--size-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-3);
+  background: white;
+  box-shadow: 0 8px 24px rgb(18 51 40 / 7%);
+}
+
+.claim-card figcaption {
+  margin-block-end: var(--size-2);
+  font-weight: 600;
+}
+
+.claim-qr svg {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+.claim-download.action {
+  border-color: var(--line);
+  background: white;
+  color: var(--ink);
+}
+
+.claim-download.action:hover { background: #f2f6f3; }

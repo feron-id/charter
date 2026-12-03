@@ -18,6 +18,7 @@ ed25519-dalek = { version = "3.0.0", features = ["rand_core"] }
 figment = { version = "0.10.19", features = ["env", "toml"] }
 hex = "0.4.3"
 maud = { version = "0.27.0", features = ["axum"] }
+qrcode = { version = "0.14.1", default-features = false, features = ["svg"] }
 rand = "0.10.4"
 rpassword = "7.5.5"
 serde = { version = "1.0.229", features = ["derive"] }

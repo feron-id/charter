@@ -1,10 +1,11 @@
-use maud::{Markup, html};
+use maud::{Markup, PreEscaped, html};
+use qrcode::{QrCode, render::svg};
 use time::{OffsetDateTime, UtcOffset, macros::format_description};
 use uuid::Uuid;
 
 use crate::db::{Credential, IssuedCredential, Template};
 
-use super::{brand, operator_header, page};
+use super::{operator_header, page};
 
 pub(crate) fn templates(templates: &[Template]) -> Markup {
     operator_page(
@@ -257,14 +258,31 @@ fn commitment_status(committed: bool) -> Markup {
     }
 }
 
-pub(crate) fn claim(token: Uuid) -> Markup {
+pub(crate) fn claim(token: Uuid, origin: &str) -> Markup {
+    let claim_url = format!("{origin}/claim/{token}");
+    let qr_image = match QrCode::new(claim_url.as_bytes()) {
+        Ok(code) => Some(code.render::<svg::Color>().build()),
+        Err(error) => {
+            tracing::warn!(%error, "could not encode claim URL as a QR code");
+            None
+        }
+    };
+
     page(
-        "Download credential",
+        "Claim your credential",
         html! {
-            main.login {
-                (brand())
-                h1 { "Download credential" }
-                a.action href=(format!("/claim/{token}/credential.jwt")) { "Download JWT" }
+            main.claim-page {
+                h1 { "Claim your credential" }
+                @if let Some(image) = &qr_image {
+                    figure.claim-card {
+                        figcaption { "Scan with the Feron ID wallet" }
+                        div.claim-qr role="img" aria-label="Credential claim QR code" {
+                            // The renderer emits geometry from the QR matrix. Strip its XML declaration for HTML.
+                            (PreEscaped(image.split_once("?>").map_or(image.as_str(), |(_, svg)| svg)))
+                        }
+                    }
+                }
+                a.action.claim-download href=(format!("/claim/{token}/credential.jwt")) { "Download JWT" }
             }
         },
     )
@@ -299,4 +317,30 @@ fn timestamp(value: OffsetDateTime) -> String {
             .ok()
         })
         .unwrap_or_else(|| value.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn claim_page_offers_wallet_scan_and_jwt_download() {
+        let token = Uuid::from_u128(1);
+        let page = claim(token, "https://public.example:8443").into_string();
+        let expected =
+            QrCode::new(b"https://public.example:8443/claim/00000000-0000-0000-0000-000000000001")
+                .unwrap()
+                .render::<svg::Color>()
+                .build();
+
+        let (_, expected_svg) = expected.split_once("?>").unwrap();
+        assert!(
+            page.contains(expected_svg),
+            "claim page is missing an inline QR code for the configured public URL"
+        );
+        assert!(!page.contains("data:image/"));
+        assert!(
+            page.contains("href=\"/claim/00000000-0000-0000-0000-000000000001/credential.jwt\"")
+        );
+    }
 }
