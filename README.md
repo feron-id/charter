@@ -51,4 +51,4 @@ Verification uses the configured trusted genesis and Anchor RPC URL. Use
 
 **Early-stage.**
 
-⊹ [feron.id](https://feron.id) ◎ [Anchor](https://github.com/feron-id/anchor)
+⊹ [feron.id](https://feron.id) ◎ [Anchor](https://github.com/feron-id/anchor) ◎ [Feron ID](https://github.com/feron-id/app)
