@@ -24,13 +24,14 @@ struct IssueForm {
     expiration: String,
 }
 
-/// Registers operator routes for issuance, commitment retries, and credential records.
+/// Registers operator routes for issuance, credential records, and revocation.
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/templates/{id}/issue", get(issue_form).post(issue))
         .route("/credentials", get(issued))
         .route("/credentials/{id}", get(detail))
         .route("/credentials/{id}/retry", post(retry))
+        .route("/credentials/{id}/revoke", post(revoke))
 }
 
 async fn issue_form(State(app): State<App>, session: Session, Path(id): Path<Uuid>) -> Route {
@@ -194,7 +195,57 @@ async fn detail(State(app): State<App>, session: Session, Path(id): Path<Uuid>) 
         .map_err(database_error)?
         .ok_or_else(not_found)?;
 
-    Ok(views::detail(&credential, &app.origin).into_response())
+    let revoked = if credential.committed_at.is_some() {
+        app.issuer
+            .is_revoked(&credential.jwt)
+            .await
+            .inspect_err(|error| {
+                tracing::warn!(%id, %error, "credential status unavailable");
+            })
+            .ok()
+    } else {
+        None
+    };
+
+    Ok(views::detail(&credential, &app.origin, revoked, None).into_response())
+}
+
+async fn revoke(
+    State(app): State<App>,
+    session: Session,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+) -> Route {
+    operator_write(&app, &session, &headers).await?;
+    let credential = app
+        .store
+        .find_credential(id)
+        .await
+        .map_err(database_error)?
+        .ok_or_else(not_found)?;
+    if credential.committed_at.is_none() {
+        return Err(Rejection::Status(StatusCode::CONFLICT));
+    }
+
+    if let Err(error) = app
+        .issuer
+        .revoke(credential.jwt.clone(), credential.hash.clone())
+        .await
+    {
+        tracing::warn!(%id, %error, "credential revocation unconfirmed");
+        return Ok((
+            StatusCode::SERVICE_UNAVAILABLE,
+            views::detail(
+                &credential,
+                &app.origin,
+                None,
+                Some("Charter could not confirm revocation. You can retry."),
+            ),
+        )
+            .into_response());
+    }
+
+    Ok(Redirect::to(&format!("/credentials/{id}")).into_response())
 }
 
 async fn retry(

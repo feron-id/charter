@@ -6,7 +6,7 @@ use anchor_client::{
 };
 use anchor_identity::{
     CredentialHash, EventAuthorization, IdentityAction, IdentityId, IdentityState, KeySignature,
-    PublicKey,
+    PublicKey, apply_inception, apply_ordinary_event,
 };
 use anyhow::{Context, ensure};
 use url::Url;
@@ -63,6 +63,15 @@ impl Connection {
         hash: CredentialHash,
     ) -> Result<EventRequest, ClientError> {
         anchor_client::prepare_commit_credential(&self.client, id, hash).await
+    }
+
+    /// Prepares a hash revocation using the node's current identity head.
+    pub(crate) async fn prepare_credential_revocation(
+        &self,
+        id: IdentityId,
+        hash: CredentialHash,
+    ) -> Result<EventRequest, ClientError> {
+        anchor_client::prepare_revoke_credential(&self.client, id, hash).await
     }
 
     /// Prepares an assertion-key authorization that extends the caller's verified state.
@@ -125,7 +134,36 @@ pub(crate) fn extends_verified_head(request: &EventRequest, state: &IdentityStat
 
 /// Checks for an exact credential hash in a verified history.
 pub(crate) fn has_commitment(history: &HistoryResult, hash: &CredentialHash) -> bool {
+    commitment_index(history, hash).is_some()
+}
+
+/// Replays the verified prefix ending immediately before the first matching commitment.
+pub(crate) fn state_before_commitment(
+    history: &HistoryResult,
+    hash: &CredentialHash,
+) -> anyhow::Result<IdentityState> {
+    let index = commitment_index(history, hash).context("credential is not committed on Anchor")?;
+    let (inception, events) = history.events[..index]
+        .split_first()
+        .context("missing issuer inception before credential commitment")?;
+    let mut state = apply_inception(inception)?;
+    for event in events {
+        state = apply_ordinary_event(&state, event)?;
+    }
+    Ok(state)
+}
+
+/// A revocation is permanent for the exact hash, even if it is committed again.
+pub(crate) fn has_revocation(history: &HistoryResult, hash: &CredentialHash) -> bool {
     history.events.iter().filter_map(|event| event.as_ordinary()).any(|event| {
-        matches!(event.event().action(), IdentityAction::CommitCredential(commitment) if commitment.credential() == hash)
+        matches!(event.event().action(), IdentityAction::RevokeCredential(revocation) if revocation.credential() == hash)
+    })
+}
+
+fn commitment_index(history: &HistoryResult, hash: &CredentialHash) -> Option<usize> {
+    history.events.iter().position(|event| {
+        event.as_ordinary().is_some_and(|event| {
+            matches!(event.event().action(), IdentityAction::CommitCredential(commitment) if commitment.credential() == hash)
+        })
     })
 }

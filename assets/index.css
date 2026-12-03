@@ -30,6 +30,7 @@
   color-scheme: light;
   --ink: #123328;
   --line: #d6dfd9;
+  --danger: #872d22;
   --display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   color: var(--ink);
   background: white;
@@ -276,6 +277,35 @@ button:hover { background: #f2f6f3; }
 }
 
 .action:hover, .workspace a.action:hover { background: #205440; }
+
+.action.danger {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.action.danger:hover {
+  border-color: #6b2119;
+  background: #6b2119;
+}
+
+.revoke-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  padding: var(--size-5);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-3);
+  color: var(--ink);
+  background: white;
+}
+
+.revoke-dialog::backdrop { background: rgb(18 51 40 / .45); }
+.revoke-dialog h2 { margin: 0; }
+
+.revoke-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--size-3);
+}
 
 .records {
   margin: 0;

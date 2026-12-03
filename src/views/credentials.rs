@@ -147,7 +147,12 @@ pub(crate) fn issued(credentials: &[IssuedCredential]) -> Markup {
     )
 }
 
-pub(crate) fn detail(credential: &Credential, origin: &str) -> Markup {
+pub(crate) fn detail(
+    credential: &Credential,
+    origin: &str,
+    revoked: Option<bool>,
+    revocation_error: Option<&str>,
+) -> Markup {
     operator_page(
         &credential.title,
         html! {
@@ -155,7 +160,11 @@ pub(crate) fn detail(credential: &Credential, origin: &str) -> Markup {
 
             div.page-heading.credential-heading {
                 h1.breakable { (&credential.title) }
-                (commitment_status(credential.committed_at.is_some()))
+                @if revoked == Some(true) {
+                    span.commitment-status { "Revoked" }
+                } @else {
+                    (commitment_status(credential.committed_at.is_some()))
+                }
             }
 
             section.workspace-panel.delivery-panel aria-labelledby="delivery-heading" {
@@ -166,6 +175,10 @@ pub(crate) fn detail(credential: &Credential, origin: &str) -> Markup {
                     form method="post" action=(format!("/credentials/{}/retry", credential.id)) {
                         button.action type="submit" { "Retry commitment" }
                     }
+                } @else if revoked == Some(true) {
+                    p { "This credential has been revoked." }
+                } @else if revoked.is_none() {
+                    p { "Credential status is temporarily unavailable." }
                 } @else if let Some(expiration) = credential.download_expires_at.filter(|time| *time > OffsetDateTime::now_utc()) {
                     @let link = format!("{origin}/claim/{}", credential.download_token);
                     label for="download-link" { "Shareable download link" }
@@ -174,6 +187,29 @@ pub(crate) fn detail(credential: &Credential, origin: &str) -> Markup {
                     div { a.action href=(&link) { "Open download page" } }
                 } @else {
                     p { "The download link has expired." }
+                }
+            }
+
+            @if credential.committed_at.is_some() && revoked != Some(true) {
+                @if let Some(error) = revocation_error {
+                    p role="alert" { (error) }
+                }
+                p {
+                    button.action.danger type="button" commandfor="revoke-dialog" command="show-modal" {
+                        "Revoke credential"
+                    }
+                }
+                dialog.revoke-dialog id="revoke-dialog" aria-labelledby="revoke-title" aria-describedby="revoke-description" {
+                    h2 id="revoke-title" { "Revoke credential?" }
+                    p id="revoke-description" { "Revocation is permanent and disables the download link." }
+                    div.revoke-actions {
+                        form method="dialog" {
+                            button.action type="submit" autofocus { "Cancel" }
+                        }
+                        form method="post" action=(format!("/credentials/{}/revoke", credential.id)) {
+                            button.action.danger type="submit" { "Confirm revocation" }
+                        }
+                    }
                 }
             }
 

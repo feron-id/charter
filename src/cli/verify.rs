@@ -9,12 +9,12 @@ use time::OffsetDateTime;
 use url::Url;
 
 use crate::{
-    anchor::{Connection, has_commitment},
+    anchor::{Connection, has_revocation, state_before_commitment},
     config::AnchorSettings,
     credential,
 };
 
-/// Verifies the issuer signature, validity window, and commitment using only Anchor.
+/// Verifies the issuer signature, validity window, commitment, and revocation status using only Anchor.
 pub(super) async fn run(
     jwt: &Path,
     node: Option<Url>,
@@ -42,10 +42,16 @@ pub(super) async fn run(
         .await
         .context("verifying issuer history on Anchor")?;
 
-    parsed.verify(&history.state, OffsetDateTime::now_utc())?;
+    let hash = credential::hash(jwt);
+    let signing_state = state_before_commitment(&history, &hash)?;
+    parsed.verify(&signing_state, OffsetDateTime::now_utc())?;
     ensure!(
-        has_commitment(&history, &credential::hash(jwt)),
-        "credential is not committed on Anchor"
+        !has_revocation(&history, &hash),
+        "credential is revoked on Anchor"
+    );
+    ensure!(
+        !history.state.is_deactivated(),
+        "credential issuer is deactivated"
     );
 
     println!("Verified at Anchor block {}", history.height);

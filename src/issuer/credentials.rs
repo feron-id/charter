@@ -1,8 +1,8 @@
 use std::{sync::Arc, time::Duration};
 
-use anchor_identity::{EventAuthorization, PublicKey, Signature, derive_assertion_key_id};
+use anchor_client::HistoryResult;
+use anchor_identity::CredentialHash;
 use anyhow::{Context, bail, ensure};
-use ed25519_dalek::Signer;
 use time::OffsetDateTime;
 use tokio::{
     runtime::Handle,
@@ -12,11 +12,26 @@ use tokio::{
 use uuid::Uuid;
 
 use crate::{
-    anchor::{extends_verified_head, has_commitment},
+    anchor::{extends_verified_head, has_commitment, has_revocation},
     credential,
 };
 
 use super::{Issuer, Readiness, SigningReadiness};
+
+#[derive(Clone, Copy)]
+enum CredentialEvent {
+    Commit,
+    Revoke,
+}
+
+impl CredentialEvent {
+    fn confirmed(self, history: &HistoryResult, hash: &CredentialHash) -> bool {
+        match self {
+            Self::Commit => has_commitment(history, hash),
+            Self::Revoke => has_revocation(history, hash),
+        }
+    }
+}
 
 impl Issuer {
     /// Verifies the assertion signer's authority on Anchor before signing the credential.
@@ -72,22 +87,51 @@ impl Issuer {
         jwt: String,
         expected_hash: Vec<u8>,
     ) -> anyhow::Result<()> {
+        self.submit_credential_event(jwt, expected_hash, CredentialEvent::Commit)
+            .await
+    }
+
+    /// Revokes a committed hash and confirms the revocation using verified Anchor history.
+    pub(crate) async fn revoke(
+        self: &Arc<Self>,
+        jwt: String,
+        expected_hash: Vec<u8>,
+    ) -> anyhow::Result<()> {
+        self.submit_credential_event(jwt, expected_hash, CredentialEvent::Revoke)
+            .await
+    }
+
+    async fn submit_credential_event(
+        self: &Arc<Self>,
+        jwt: String,
+        expected_hash: Vec<u8>,
+        event: CredentialEvent,
+    ) -> anyhow::Result<()> {
         let permit = Arc::clone(&self.issuance)
             .try_acquire_owned()
-            .context("another credential commitment is in progress")?;
+            .context("another credential event is in progress")?;
         let issuer = Arc::clone(self);
 
         // Anchor's query future cannot satisfy Axum's Send bound.
         task::spawn_blocking(move || {
             let _permit = permit;
 
-            Handle::current().block_on(issuer.commit_inner(&jwt, &expected_hash))
+            Handle::current().block_on(issuer.submit_credential_event_inner(
+                &jwt,
+                &expected_hash,
+                event,
+            ))
         })
         .await
-        .context("credential commitment worker failed")?
+        .context("credential event worker failed")?
     }
 
-    async fn commit_inner(&self, jwt: &str, expected_hash: &[u8]) -> anyhow::Result<()> {
+    async fn submit_credential_event_inner(
+        &self,
+        jwt: &str,
+        expected_hash: &[u8],
+        event: CredentialEvent,
+    ) -> anyhow::Result<()> {
         let parsed = credential::parse(jwt)?;
         let hash = credential::hash(jwt);
 
@@ -111,7 +155,7 @@ impl Issuer {
             loop {
                 let history = anchor.history(id).await?;
 
-                if has_commitment(&history, &hash) {
+                if event.confirmed(&history, &hash) {
                     return Ok::<_, anyhow::Error>(None);
                 }
 
@@ -119,11 +163,21 @@ impl Issuer {
                     matches!(self.check_signer(&history.state), SigningReadiness::Ready),
                     "issuer assertion key is not authorized"
                 );
-                parsed.verify(&history.state, OffsetDateTime::now_utc())?;
+                let request = match event {
+                    CredentialEvent::Commit => {
+                        parsed.verify(&history.state, OffsetDateTime::now_utc())?;
+                        anchor.prepare_credential_commitment(id, hash).await?
+                    }
+                    CredentialEvent::Revoke => {
+                        ensure!(
+                            has_commitment(&history, &hash),
+                            "credential is not committed on Anchor"
+                        );
+                        anchor.prepare_credential_revocation(id, hash).await?
+                    }
+                };
 
-                let request = anchor.prepare_credential_commitment(id, hash).await?;
-
-                // An unproven newer head may already contain this commitment.
+                // An unproven newer head may already contain this event.
                 if extends_verified_head(&request, &history.state) {
                     return Ok(Some((request, history.state.sequence())));
                 }
@@ -132,7 +186,7 @@ impl Issuer {
             }
         })
         .await
-        .context("timed out preparing a commitment against verified Anchor state")??;
+        .context("timed out preparing a credential event against verified Anchor state")??;
 
         let Some((request, mut sequence)) = prepared else {
             return Ok(());
@@ -144,13 +198,7 @@ impl Issuer {
             .ok()
             .and_then(Option::as_ref)
             .context("assertion signer is not configured")?;
-        let public_key = PublicKey::from_ed25519_bytes(signer.verifying_key().to_bytes());
-        let key_id = derive_assertion_key_id(&public_key)?;
-        let signature = signer.sign(request.signing_target());
-        let authorization = EventAuthorization::Assertion {
-            key_id,
-            signature: Signature::from_ed25519_bytes(signature.to_bytes()),
-        };
+        let authorization = request.sign_with_assertion(signer)?;
         let submission = timeout(
             Duration::from_secs(15),
             anchor.finish_event(request, authorization),
@@ -166,7 +214,7 @@ impl Issuer {
                 if state.sequence() != sequence {
                     let history = anchor.history(id).await?;
 
-                    if has_commitment(&history, &hash) {
+                    if event.confirmed(&history, &hash) {
                         return Ok(());
                     }
 
@@ -177,15 +225,45 @@ impl Issuer {
             }
         })
         .await
-        .context("timed out waiting for the credential commitment")
+        .context("timed out waiting for the credential event")
         .and_then(|result| result);
 
         if confirmation.is_err() {
             submission
-                .context("timed out submitting the credential commitment")?
-                .context("submitting the credential commitment")?;
+                .context("timed out submitting the credential event")?
+                .context("submitting the credential event")?;
         }
 
         confirmation
+    }
+
+    /// Reads revocation status from verified Anchor history.
+    pub(crate) async fn is_revoked(self: &Arc<Self>, jwt: &str) -> anyhow::Result<bool> {
+        let parsed = credential::parse(jwt)?;
+        let id = anchor_did::parse_did(&parsed.issuer)?;
+        let hash = credential::hash(jwt);
+        let issuer = Arc::clone(self);
+
+        task::spawn_blocking(move || {
+            Handle::current().block_on(async {
+                let anchor = issuer
+                    .anchor
+                    .as_ref()
+                    .ok()
+                    .and_then(Option::as_ref)
+                    .context("Anchor is not configured")?;
+                let history = timeout(Duration::from_secs(12), anchor.history(id))
+                    .await
+                    .context("timed out checking credential history")??;
+                ensure!(
+                    has_commitment(&history, &hash),
+                    "credential is not committed on Anchor"
+                );
+
+                Ok(has_revocation(&history, &hash))
+            })
+        })
+        .await
+        .context("credential status worker failed")?
     }
 }

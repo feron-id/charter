@@ -172,7 +172,7 @@ pub(crate) fn parse(jwt: &str) -> anyhow::Result<Parsed<'_>> {
 }
 
 impl Parsed<'_> {
-    /// Verifies the credential against the issuer's current verified Anchor state.
+    /// Verifies the credential against the supplied verified issuer state.
     pub(crate) fn verify(&self, state: &IdentityState, now: OffsetDateTime) -> anyhow::Result<()> {
         ensure!(!state.is_deactivated(), "credential issuer is deactivated");
         ensure!(

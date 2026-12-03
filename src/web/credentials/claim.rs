@@ -1,7 +1,7 @@
 use axum::{
     Router,
     extract::{Path, State},
-    http::{HeaderValue, header},
+    http::{HeaderValue, StatusCode, header},
     middleware,
     response::{IntoResponse, Response},
     routing::get,
@@ -10,42 +10,36 @@ use uuid::Uuid;
 
 use crate::views::credentials as views;
 
-use super::{App, Route, database_error, not_found};
+use super::{App, Rejection, Route, database_error, not_found};
 
 /// Registers public claim routes with referrer protection for bearer URLs.
 pub(super) fn routes() -> Router<App> {
     Router::new()
         .route("/claim/{token}", get(claim))
         .route("/claim/{token}/credential.jwt", get(download))
-        .layer(middleware::map_response(claim_referrer_policy))
+        .layer(middleware::map_response(claim_headers))
 }
 
-async fn claim_referrer_policy(mut response: Response) -> Response {
+async fn claim_headers(mut response: Response) -> Response {
     response.headers_mut().insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("no-referrer"),
     );
+    response
+        .headers_mut()
+        .insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
 
     response
 }
 
 async fn claim(State(app): State<App>, Path(token): Path<Uuid>) -> Route {
-    app.store
-        .download(token)
-        .await
-        .map_err(database_error)?
-        .ok_or_else(not_found)?;
+    claimable_jwt(&app, token).await?;
 
     Ok(views::claim(token).into_response())
 }
 
 async fn download(State(app): State<App>, Path(token): Path<Uuid>) -> Route {
-    let jwt = app
-        .store
-        .download(token)
-        .await
-        .map_err(database_error)?
-        .ok_or_else(not_found)?;
+    let jwt = claimable_jwt(&app, token).await?;
 
     Ok((
         [
@@ -59,4 +53,22 @@ async fn download(State(app): State<App>, Path(token): Path<Uuid>) -> Route {
         jwt,
     )
         .into_response())
+}
+
+async fn claimable_jwt(app: &App, token: Uuid) -> Result<String, Rejection> {
+    let jwt = app
+        .store
+        .download(token)
+        .await
+        .map_err(database_error)?
+        .ok_or_else(not_found)?;
+
+    match app.issuer.is_revoked(&jwt).await {
+        Ok(false) => Ok(jwt),
+        Ok(true) => Err(not_found()),
+        Err(error) => {
+            tracing::warn!(%error, "could not verify claim status");
+            Err(Rejection::Status(StatusCode::SERVICE_UNAVAILABLE))
+        }
+    }
 }
