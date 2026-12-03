@@ -78,7 +78,15 @@ impl Issuer {
             _ => bail!("Could not verify the issuer on Anchor. Try again."),
         }
 
-        credential::issue(id, title, did, subject, issued_at, expires_at, signer)
+        credential::issue(
+            id,
+            title,
+            (did, &self.name),
+            subject,
+            issued_at,
+            expires_at,
+            signer,
+        )
     }
 
     /// Publishes the persisted JWT's hash and confirms it using verified Anchor history.

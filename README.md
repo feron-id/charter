@@ -28,11 +28,10 @@ Run `cargo run` and sign in as `operator` at [`http://127.0.0.1:3000`](http://12
 With an [Anchor](https://github.com/feron-id/anchor) node running and its trusted genesis file on hand, run:
 
 ```sh
-cargo run -- init-issuer --keys-dir ./issuer-keys --genesis /path/to/genesis.json
+cargo run -- init-issuer --issuer-name "Example Organization" --keys-dir ./issuer-keys --genesis /path/to/genesis.json
 ```
 
-Paste the emitted TOML above `[accounts.operator]` in `charter.toml`,
-replacing any existing issuer and Anchor settings.
+Paste the emitted TOML above `[accounts.operator]` in `charter.toml`.
 
 ### Issuing a credential
 

@@ -9,6 +9,7 @@ use crate::{anchor::Connection, config::AnchorSettings, keys::load_signing_key};
 
 pub(crate) struct Issuer {
     did: Option<String>,
+    name: String,
     anchor: Result<Option<Arc<Connection>>, ()>,
     signer: Result<Option<SigningKey>, ()>,
     checks: Arc<Semaphore>,
@@ -45,6 +46,7 @@ impl Issuer {
     /// Keeps issuer setup errors available to the dashboard while the server runs.
     pub(crate) fn new(
         did: Option<String>,
+        name: String,
         settings: Option<AnchorSettings>,
         assertion_key: Option<&Path>,
     ) -> Self {
@@ -60,6 +62,7 @@ impl Issuer {
 
         Self {
             did,
+            name,
             anchor,
             signer,
             checks: Arc::new(Semaphore::new(4)),

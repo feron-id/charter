@@ -25,7 +25,7 @@ struct Claims {
     types: [String; 1],
     id: String,
     name: String,
-    issuer: String,
+    issuer: IssuerIdentity,
     valid_from: String,
     #[serde(
         default,
@@ -38,6 +38,13 @@ struct Claims {
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct IssuerIdentity {
+    id: String,
+    name: String,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Subject {
     id: String,
     #[serde(rename = "https://feron.id/ns/attestation")]
@@ -46,6 +53,7 @@ struct Subject {
 
 pub(crate) struct Parsed<'a> {
     pub(crate) issuer: String,
+    pub(crate) issuer_name: String,
     pub(crate) kid: String,
     pub(crate) id: Uuid,
     pub(crate) title: String,
@@ -53,6 +61,19 @@ pub(crate) struct Parsed<'a> {
     pub(crate) issued_at: OffsetDateTime,
     pub(crate) expires_at: Option<OffsetDateTime>,
     proof: DecodedJws<'a, ()>,
+}
+
+pub(crate) fn validate_issuer_name(name: &str) -> anyhow::Result<&str> {
+    let name = name.trim();
+    ensure!(
+        !name.is_empty() && name.chars().count() <= 120,
+        "issuer name must contain 1 to 120 characters"
+    );
+    ensure!(
+        !name.chars().any(char::is_control),
+        "issuer name must not contain control characters"
+    );
+    Ok(name)
 }
 
 pub(crate) fn validate_subject(subject: &str) -> anyhow::Result<()> {
@@ -66,13 +87,15 @@ pub(crate) fn validate_subject(subject: &str) -> anyhow::Result<()> {
 pub(crate) fn issue(
     id: Uuid,
     title: &str,
-    issuer: &str,
+    issuer: (&str, &str),
     subject: &str,
     issued_at: OffsetDateTime,
     expires_at: Option<OffsetDateTime>,
     signer: &SigningKey,
 ) -> anyhow::Result<String> {
+    let (issuer, issuer_name) = issuer;
     anchor_did::parse_did(issuer).context("invalid issuer DID")?;
+    let issuer_name = validate_issuer_name(issuer_name)?;
     validate_subject(subject)?;
     validate_claims(title, issued_at, expires_at)?;
 
@@ -84,7 +107,10 @@ pub(crate) fn issue(
         types: [VC_TYPE.into()],
         id: id.urn().to_string(),
         name: title.into(),
-        issuer: issuer.into(),
+        issuer: IssuerIdentity {
+            id: issuer.into(),
+            name: issuer_name.into(),
+        },
         valid_from: format_time(issued_at)?,
         valid_until: expires_at.map(format_time).transpose()?,
         credential_subject: Subject {
@@ -133,14 +159,17 @@ pub(crate) fn parse(jwt: &str) -> anyhow::Result<Parsed<'_>> {
         "invalid credential UUID URN"
     );
 
-    anchor_did::parse_did(&claims.issuer).context("invalid issuer DID")?;
+    let IssuerIdentity {
+        id: issuer,
+        name: issuer_name,
+    } = claims.issuer;
+    validate_issuer_name(&issuer_name)?;
+    anchor_did::parse_did(&issuer).context("invalid issuer DID")?;
     let (controller, fragment) = kid
         .split_once('#')
         .context("expected an absolute issuer assertion method ID")?;
     ensure!(
-        controller == claims.issuer
-            && fragment.starts_with("assertion-")
-            && DIDURL::new(&kid).is_ok(),
+        controller == issuer && fragment.starts_with("assertion-") && DIDURL::new(&kid).is_ok(),
         "expected an absolute issuer assertion method ID"
     );
     validate_subject(&claims.credential_subject.id)?;
@@ -160,7 +189,8 @@ pub(crate) fn parse(jwt: &str) -> anyhow::Result<Parsed<'_>> {
     validate_claims(&claims.name, issued_at, expires_at)?;
 
     Ok(Parsed {
-        issuer: claims.issuer,
+        issuer,
+        issuer_name,
         kid,
         id,
         title: claims.name,
@@ -308,7 +338,7 @@ mod tests {
         let jwt = issue(
             Uuid::nil(),
             "Charter membership",
-            issuer.as_str(),
+            (issuer.as_str(), "Example Organization"),
             "did:example:recipient",
             OffsetDateTime::from_unix_timestamp(1_700_000_000)?,
             None,
@@ -357,7 +387,10 @@ mod tests {
         let jwt = issue(
             Uuid::nil(),
             "Charter membership",
-            anchor_did::to_did(state.id()).as_str(),
+            (
+                anchor_did::to_did(state.id()).as_str(),
+                "Example Organization",
+            ),
             "did:example:recipient",
             now,
             Some(expiration),
@@ -366,6 +399,19 @@ mod tests {
         parse(&jwt)?.verify(&state, now)?;
         let decoded = Jws::new(&jwt).unwrap().decode()?;
         assert_eq!(decoded.header().algorithm, Algorithm::EdDSA);
+        let claims: serde_json::Value =
+            serde_json::from_slice(decoded.signing_bytes.payload.as_ref())?;
+        assert_eq!(
+            claims["issuer"]["id"],
+            anchor_did::to_did(state.id()).as_str()
+        );
+        assert_eq!(claims["issuer"]["name"], "Example Organization");
+
+        let renamed = change_claims(&jwt, |claims| {
+            claims["issuer"]["name"] = "Different Organization".into();
+        })?;
+        assert!(parse(&renamed)?.verify(&state, now).is_err());
+
         assert!(parse(&jwt)?.verify(&state, expiration).is_err());
         assert!(
             parse(&jwt)?

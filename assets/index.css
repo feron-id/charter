@@ -166,6 +166,25 @@ button:hover { background: #f2f6f3; }
 
 .sign-out button { white-space: nowrap; }
 
+@media (width > 36rem) {
+  .home-link,
+  .operator-nav {
+    align-self: baseline;
+  }
+
+  .home-link .brand {
+    position: relative;
+    min-block-size: 4rem;
+    padding-inline-start: calc(4rem + var(--size-2));
+  }
+
+  /* Let the wordmark supply the baseline while the mark stays centered. */
+  .home-link .mark {
+    position: absolute;
+    inset-inline-start: 0;
+  }
+}
+
 @media (max-width: 36rem) {
   .topbar {
     grid-template-columns: minmax(0, 1fr) auto;

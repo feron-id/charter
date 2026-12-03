@@ -16,20 +16,27 @@ use serde::Serialize;
 use tokio::time::{sleep, timeout};
 use url::Url;
 
-use crate::anchor::Connection;
+use crate::{anchor::Connection, credential::validate_issuer_name};
 
 const CONFIRMATION_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Serialize)]
 struct IssuerConfig<'a> {
     issuer_did: &'a str,
+    issuer_name: &'a str,
     issuer_assertion_key: &'a Path,
     anchor_genesis: &'a Path,
     anchor_rpc_url: &'a str,
 }
 
 /// Creates an issuer and prints TOML after Anchor verifies its assertion key.
-pub(super) async fn run(node: Url, genesis: &Path, keys_dir: &Path) -> anyhow::Result<()> {
+pub(super) async fn run(
+    issuer_name: &str,
+    node: Url,
+    genesis: &Path,
+    keys_dir: &Path,
+) -> anyhow::Result<()> {
+    let issuer_name = validate_issuer_name(issuer_name)?;
     let genesis = genesis
         .canonicalize()
         .with_context(|| format!("opening trusted genesis {}", genesis.display()))?;
@@ -47,6 +54,7 @@ pub(super) async fn run(node: Url, genesis: &Path, keys_dir: &Path) -> anyhow::R
 
     let config = toml::to_string(&IssuerConfig {
         issuer_did: did.as_str(),
+        issuer_name,
         issuer_assertion_key: &keys.assertion_path,
         anchor_genesis: &genesis,
         anchor_rpc_url: node.as_str().trim_end_matches('/'),

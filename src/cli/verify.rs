@@ -49,6 +49,10 @@ pub(super) async fn run(
     println!("Credential: {}", parsed.id);
     println!("Title: {}", parsed.title.escape_debug());
     println!("Issuer: {}", parsed.issuer);
+    println!(
+        "Issuer-provided name: {}",
+        parsed.issuer_name.escape_debug()
+    );
     println!("Subject: {}", parsed.subject);
 
     Ok(())
@@ -169,7 +173,7 @@ mod tests {
         let jwt = credential::issue(
             Uuid::nil(),
             "Membership",
-            did.as_str(),
+            (did.as_str(), "Example Organization"),
             "did:example:holder",
             now,
             None,

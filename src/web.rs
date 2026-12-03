@@ -46,6 +46,7 @@ pub(crate) async fn router(config: Config) -> anyhow::Result<Router> {
         secure_cookies: config.secure_cookies,
         issuer: Arc::new(Issuer::new(
             config.issuer_did,
+            config.issuer_name,
             config.anchor,
             config.issuer_assertion_key.as_deref(),
         )),

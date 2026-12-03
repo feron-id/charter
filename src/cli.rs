@@ -35,6 +35,9 @@ enum Command {
     },
     /// Sets up an issuer on Anchor and prints its Charter configuration.
     InitIssuer {
+        /// Organization name to include in issued credentials.
+        #[arg(long, value_name = "NAME")]
+        issuer_name: String,
         /// Anchor's CometBFT RPC endpoint.
         #[arg(long, default_value = DEFAULT_RPC_URL)]
         node: Url,
@@ -53,10 +56,11 @@ pub(crate) async fn run() -> anyhow::Result<()> {
         Some(Command::HashPass) => hash_pass::run(),
         Some(Command::Verify { jwt, node, genesis }) => verify::run(&jwt, node, genesis).await,
         Some(Command::InitIssuer {
+            issuer_name,
             node,
             genesis,
             keys_dir,
-        }) => init_issuer::run(node, &genesis, &keys_dir).await,
+        }) => init_issuer::run(&issuer_name, node, &genesis, &keys_dir).await,
         Some(Command::Serve) | None => crate::serve().await,
     }
 }

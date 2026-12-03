@@ -9,7 +9,7 @@ use figment::{
 use serde::Deserialize;
 use url::Url;
 
-use crate::anchor::DEFAULT_RPC_URL;
+use crate::{anchor::DEFAULT_RPC_URL, credential::validate_issuer_name};
 
 pub(crate) struct AnchorSettings {
     pub rpc_url: String,
@@ -64,6 +64,7 @@ pub(crate) struct Config {
     pub redis_url: String,
     pub database_url: String,
     pub issuer_did: Option<String>,
+    pub issuer_name: String,
     pub issuer_assertion_key: Option<PathBuf>,
     pub anchor: Option<AnchorSettings>,
     pub accounts: HashMap<String, String>,
@@ -76,6 +77,7 @@ struct Settings {
     redis_url: String,
     database_url: String,
     issuer_did: Option<String>,
+    issuer_name: String,
     issuer_assertion_key: Option<PathBuf>,
     #[serde(flatten)]
     anchor: AnchorConfig,
@@ -147,6 +149,8 @@ impl Config {
             accounts.insert(username, hash);
         }
 
+        let issuer_name = validate_issuer_name(&settings.issuer_name)?.to_owned();
+
         Ok(Self {
             listen: settings.listen,
             origin: settings.origin.origin().ascii_serialization(),
@@ -154,6 +158,7 @@ impl Config {
             redis_url: settings.redis_url,
             database_url: settings.database_url,
             issuer_did: settings.issuer_did,
+            issuer_name,
             issuer_assertion_key: settings.issuer_assertion_key,
             anchor: settings.anchor.into_settings(),
             accounts,
