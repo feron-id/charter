@@ -87,3 +87,52 @@ pub(crate) struct OperatorSession {
 fn fingerprint(hash: &str) -> String {
     hex::encode(Sha256::digest(hash.as_bytes()))
 }
+
+#[cfg(test)]
+mod tests {
+    use argon2::PasswordHasher;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn password_verification_requires_both_a_matching_account_and_password() {
+        let hash = Argon2::default()
+            .hash_password(b"correct password")
+            .unwrap();
+        let auth = Auth::new(HashMap::from([("operator".into(), hash.to_string())]));
+
+        assert!(
+            auth.verify("operator".into(), "correct password".into())
+                .await
+                .unwrap()
+        );
+        assert!(
+            !auth
+                .verify("operator".into(), "wrong password".into())
+                .await
+                .unwrap()
+        );
+        assert!(
+            !auth
+                .verify("unknown".into(), "correct password".into())
+                .await
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn existing_sessions_expire_if_the_account_is_removed_or_its_password_is_replaced() {
+        let auth = Auth::new(HashMap::from([("operator".into(), "original hash".into())]));
+        let session = auth.operator_session("operator".into());
+        let unchanged = Auth::new(HashMap::from([("operator".into(), "original hash".into())]));
+        let replaced = Auth::new(HashMap::from([(
+            "operator".into(),
+            "replacement hash".into(),
+        )]));
+        let removed = Auth::new(HashMap::new());
+
+        assert!(unchanged.is_current(&session));
+        assert!(!replaced.is_current(&session));
+        assert!(!removed.is_current(&session));
+    }
+}

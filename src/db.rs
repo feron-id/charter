@@ -137,3 +137,72 @@ impl Store {
         Ok(credential.map(|credential| credential.jwt))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use time::macros::datetime;
+
+    use super::*;
+
+    #[sqlx::test]
+    #[ignore = "requires an isolated PostgreSQL server configured through DATABASE_URL"]
+    async fn issuance_retries_preserve_the_snapshot_and_download_window(
+        pool: PgPool,
+    ) -> anyhow::Result<()> {
+        let store = Store { pool };
+        let template_id = Uuid::new_v4();
+        store
+            .insert_template(template_id, "Membership", None)
+            .await?;
+        let mut credential = Credential {
+            id: Uuid::new_v4(),
+            template_id,
+            title: "Membership".into(),
+            issuer_did: "did:example:issuer".into(),
+            subject_did: "did:example:holder".into(),
+            issued_at: datetime!(2026-01-01 0:00 UTC),
+            expires_at: None,
+            jwt: "original.jwt".into(),
+            hash: vec![1; 32],
+            committed_at: None,
+            download_token: Uuid::new_v4(),
+            download_expires_at: None,
+        };
+        let token = credential.download_token;
+        store.insert_pending(&credential).await?;
+        assert!(store.download(token).await?.is_none());
+
+        credential.jwt = "different.jwt".into();
+        credential.hash = vec![2; 32];
+        credential.download_token = Uuid::new_v4();
+        store.insert_pending(&credential).await?;
+        store.mark_committed(credential.id).await?;
+
+        let saved = store.find_credential(credential.id).await?.unwrap();
+        assert_eq!(saved.hash, vec![1; 32]);
+        assert_eq!(
+            store.download(token).await?.as_deref(),
+            Some("original.jwt")
+        );
+        assert!(store.download(credential.download_token).await?.is_none());
+
+        sqlx::query(
+            "UPDATE issued_credentials
+             SET committed_at = now() - interval '1 hour',
+                 download_expires_at = now() - interval '45 minutes'
+             WHERE id = $1",
+        )
+        .bind(credential.id)
+        .execute(&store.pool)
+        .await?;
+        let expired = store.find_credential(credential.id).await?.unwrap();
+        store.mark_committed(credential.id).await?;
+
+        assert!(store.download(token).await?.is_none());
+        let retried = store.find_credential(credential.id).await?.unwrap();
+        assert_eq!(retried.committed_at, expired.committed_at);
+        assert_eq!(retried.download_expires_at, expired.download_expires_at);
+
+        Ok(())
+    }
+}
