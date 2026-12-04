@@ -1,8 +1,8 @@
 use std::{fs, path::Path, time::Duration};
 
 use anchor_client::{
-    ClientError, EventRequest, HistoryResult, InceptionRequest, QueryResult, RpcClient,
-    TrustedChain, VerificationPolicy,
+    ClientError, CredentialStatusResult, CredentialVerificationResult, EventRequest, HistoryResult,
+    InceptionRequest, QueryResult, RpcClient, TrustedChain, VerificationPolicy,
 };
 use anchor_identity::{
     CredentialHash, EventAuthorization, IdentityAction, IdentityId, IdentityState, KeySignature,
@@ -54,6 +54,30 @@ impl Connection {
     /// Replays the issuer's signed history against its verified Anchor state.
     pub(crate) async fn history(&self, id: IdentityId) -> Result<HistoryResult, ClientError> {
         anchor_client::history(&self.client, &self.trusted, &self.policy, id).await
+    }
+
+    pub(crate) async fn credential_status(
+        &self,
+        id: IdentityId,
+        hash: CredentialHash,
+    ) -> Result<CredentialStatusResult, ClientError> {
+        anchor_client::query_credential_status(&self.client, &self.trusted, &self.policy, id, hash)
+            .await
+    }
+
+    pub(crate) async fn credential_verification(
+        &self,
+        id: IdentityId,
+        hash: CredentialHash,
+    ) -> Result<CredentialVerificationResult, ClientError> {
+        anchor_client::query_credential_verification(
+            &self.client,
+            &self.trusted,
+            &self.policy,
+            id,
+            hash,
+        )
+        .await
     }
 
     /// Prepares a hash commitment using the node's current identity head.
@@ -130,11 +154,6 @@ pub(crate) fn extends_verified_head(request: &EventRequest, state: &IdentityStat
     request.event().identity() == state.id()
         && request.event().previous() == state.latest_event()
         && Some(request.event().sequence()) == state.sequence().checked_next()
-}
-
-/// Checks for an exact credential hash in a verified history.
-pub(crate) fn has_commitment(history: &HistoryResult, hash: &CredentialHash) -> bool {
-    commitment_index(history, hash).is_some()
 }
 
 /// Replays the verified prefix ending immediately before the first matching commitment.

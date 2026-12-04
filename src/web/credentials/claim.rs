@@ -1,3 +1,4 @@
+use anchor_client::CredentialStatus;
 use axum::{
     Router,
     extract::{Path, State},
@@ -63,9 +64,10 @@ async fn claimable_jwt(app: &App, token: Uuid) -> Result<String, Rejection> {
         .map_err(database_error)?
         .ok_or_else(not_found)?;
 
-    match app.issuer.is_revoked(&jwt).await {
-        Ok(false) => Ok(jwt),
-        Ok(true) => Err(not_found()),
+    match app.issuer.credential_status(&jwt).await {
+        Ok(CredentialStatus::Active) => Ok(jwt),
+        Ok(CredentialStatus::Revoked) => Err(not_found()),
+        Ok(CredentialStatus::Unknown) => Err(Rejection::Status(StatusCode::SERVICE_UNAVAILABLE)),
         Err(error) => {
             tracing::warn!(%error, "could not verify claim status");
             Err(Rejection::Status(StatusCode::SERVICE_UNAVAILABLE))

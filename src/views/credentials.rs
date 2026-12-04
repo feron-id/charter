@@ -171,13 +171,13 @@ pub(crate) fn detail(
             section.workspace-panel.delivery-panel aria-labelledby="delivery-heading" {
                 h2 id="delivery-heading" { "Delivery" }
 
-                @if credential.committed_at.is_none() {
+                @if revoked == Some(true) {
+                    p { "This credential has been revoked." }
+                } @else if credential.committed_at.is_none() {
                     p { "The download link becomes available once Anchor confirms the commitment." }
                     form method="post" action=(format!("/credentials/{}/retry", credential.id)) {
                         button.action type="submit" { "Retry commitment" }
                     }
-                } @else if revoked == Some(true) {
-                    p { "This credential has been revoked." }
                 } @else if revoked.is_none() {
                     p { "Credential status is temporarily unavailable." }
                 } @else if let Some(expiration) = credential.download_expires_at.filter(|time| *time > OffsetDateTime::now_utc()) {
@@ -191,7 +191,7 @@ pub(crate) fn detail(
                 }
             }
 
-            @if credential.committed_at.is_some() && revoked != Some(true) {
+            @if revoked != Some(true) {
                 @if let Some(error) = revocation_error {
                     p role="alert" { (error) }
                 }

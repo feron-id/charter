@@ -32,6 +32,9 @@ enum Command {
         /// Trusted genesis file, overriding Charter's configuration.
         #[arg(long)]
         genesis: Option<PathBuf>,
+        /// Replay the issuer event history.
+        #[arg(long)]
+        replay_history: bool,
     },
     /// Sets up an issuer on Anchor and prints its Charter configuration.
     InitIssuer {
@@ -54,7 +57,12 @@ enum Command {
 pub(crate) async fn run() -> anyhow::Result<()> {
     match Cli::parse().command {
         Some(Command::HashPass) => hash_pass::run(),
-        Some(Command::Verify { jwt, node, genesis }) => verify::run(&jwt, node, genesis).await,
+        Some(Command::Verify {
+            jwt,
+            node,
+            genesis,
+            replay_history,
+        }) => verify::run(&jwt, node, genesis, replay_history).await,
         Some(Command::InitIssuer {
             issuer_name,
             node,

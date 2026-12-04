@@ -45,6 +45,7 @@ cargo run -- verify credential.jwt
 
 Verification uses the configured trusted genesis and Anchor RPC URL. Use
 `--genesis` and `--node` to verify against another Anchor network.
+Use `--replay-history` to verify by replaying the issuer’s events.
 
 ## → Status
 

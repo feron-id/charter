@@ -60,7 +60,7 @@ checksum = "57b212daf2e827b1ccdd778b7eb48ba433e58cb0e4f27b43cd6b7a608425a014"
 [[package]]
 name = "anchor-client"
 version = "0.0.0"
-source = "git+https://github.com/feron-id/anchor.git?rev=99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b#99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b"
+source = "git+https://github.com/feron-id/anchor.git?rev=ff5cf5027c0b0e768850806d22926f1c3b2590b0#ff5cf5027c0b0e768850806d22926f1c3b2590b0"
 dependencies = [
  "anchor-codec",
  "anchor-identity",
@@ -80,7 +80,7 @@ dependencies = [
 [[package]]
 name = "anchor-codec"
 version = "0.0.0"
-source = "git+https://github.com/feron-id/anchor.git?rev=99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b#99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b"
+source = "git+https://github.com/feron-id/anchor.git?rev=ff5cf5027c0b0e768850806d22926f1c3b2590b0#ff5cf5027c0b0e768850806d22926f1c3b2590b0"
 dependencies = [
  "minicbor",
  "thiserror 2.0.21",
@@ -89,7 +89,7 @@ dependencies = [
 [[package]]
 name = "anchor-commitment"
 version = "0.0.0"
-source = "git+https://github.com/feron-id/anchor.git?rev=99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b#99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b"
+source = "git+https://github.com/feron-id/anchor.git?rev=ff5cf5027c0b0e768850806d22926f1c3b2590b0#ff5cf5027c0b0e768850806d22926f1c3b2590b0"
 dependencies = [
  "blake3",
  "jmt",
@@ -98,7 +98,7 @@ dependencies = [
 [[package]]
 name = "anchor-did"
 version = "0.0.0"
-source = "git+https://github.com/feron-id/anchor.git?rev=99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b#99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b"
+source = "git+https://github.com/feron-id/anchor.git?rev=ff5cf5027c0b0e768850806d22926f1c3b2590b0#ff5cf5027c0b0e768850806d22926f1c3b2590b0"
 dependencies = [
  "anchor-client",
  "anchor-identity",
@@ -111,7 +111,7 @@ dependencies = [
 [[package]]
 name = "anchor-identity"
 version = "0.0.0"
-source = "git+https://github.com/feron-id/anchor.git?rev=99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b#99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b"
+source = "git+https://github.com/feron-id/anchor.git?rev=ff5cf5027c0b0e768850806d22926f1c3b2590b0#ff5cf5027c0b0e768850806d22926f1c3b2590b0"
 dependencies = [
  "anchor-codec",
  "blake3",
@@ -124,7 +124,7 @@ dependencies = [
 [[package]]
 name = "anchor-proof"
 version = "0.0.0"
-source = "git+https://github.com/feron-id/anchor.git?rev=99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b#99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b"
+source = "git+https://github.com/feron-id/anchor.git?rev=ff5cf5027c0b0e768850806d22926f1c3b2590b0#ff5cf5027c0b0e768850806d22926f1c3b2590b0"
 dependencies = [
  "anchor-codec",
  "anchor-commitment",

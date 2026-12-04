@@ -1,3 +1,4 @@
+use anchor_client::CredentialStatus;
 use axum::{
     Form, Router,
     extract::{Path, State},
@@ -195,16 +196,14 @@ async fn detail(State(app): State<App>, session: Session, Path(id): Path<Uuid>) 
         .map_err(database_error)?
         .ok_or_else(not_found)?;
 
-    let revoked = if credential.committed_at.is_some() {
-        app.issuer
-            .is_revoked(&credential.jwt)
-            .await
-            .inspect_err(|error| {
-                tracing::warn!(%id, %error, "credential status unavailable");
-            })
-            .ok()
-    } else {
-        None
+    let revoked = match app.issuer.credential_status(&credential.jwt).await {
+        Ok(CredentialStatus::Active) => Some(false),
+        Ok(CredentialStatus::Revoked) => Some(true),
+        Ok(CredentialStatus::Unknown) => None,
+        Err(error) => {
+            tracing::warn!(%id, %error, "credential status unavailable");
+            None
+        }
     };
 
     Ok(views::detail(&credential, &app.origin, revoked, None).into_response())
@@ -223,10 +222,6 @@ async fn revoke(
         .await
         .map_err(database_error)?
         .ok_or_else(not_found)?;
-    if credential.committed_at.is_none() {
-        return Err(Rejection::Status(StatusCode::CONFLICT));
-    }
-
     if let Err(error) = app
         .issuer
         .revoke(credential.jwt.clone(), credential.hash.clone())

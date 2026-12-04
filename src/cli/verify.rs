@@ -20,6 +20,7 @@ pub(super) async fn run(
     jwt: &Path,
     node: Option<Url>,
     genesis: Option<PathBuf>,
+    replay_history: bool,
 ) -> anyhow::Result<()> {
     let settings = AnchorSettings::for_verification(node.map(|url| url.to_string()), genesis)?;
 
@@ -38,14 +39,23 @@ pub(super) async fn run(
     let parsed = credential::parse(jwt)?;
     let issuer = anchor_did::parse_did(&parsed.issuer)?;
     let anchor = Connection::new(&settings.rpc_url, &settings.genesis)?;
-    let history = anchor
-        .history(issuer)
-        .await
-        .context("verifying issuer history on Anchor")?;
+    let height = if replay_history {
+        let history = anchor
+            .history(issuer)
+            .await
+            .context("verifying issuer history on Anchor")?;
+        verify_committed(&parsed, jwt, &history, OffsetDateTime::now_utc())?;
+        history.height
+    } else {
+        let result = anchor
+            .credential_verification(issuer, credential::hash(jwt))
+            .await
+            .context("verifying credential on Anchor")?;
+        parsed.verify(&result.signing_state, OffsetDateTime::now_utc())?;
+        result.height
+    };
 
-    verify_committed(&parsed, jwt, &history, OffsetDateTime::now_utc())?;
-
-    println!("Verified at Anchor block {}", history.height);
+    println!("Verified at Anchor block {height}");
     println!("Credential: {}", parsed.id);
     println!("Title: {}", parsed.title.escape_debug());
     println!("Issuer: {}", parsed.issuer);
@@ -81,18 +91,22 @@ fn verify_committed(
 #[cfg(test)]
 mod tests {
     use anchor_identity::{
-        AuthorizeAssertionKey, CommitCredential, EventAuthorization, IdentityAction, IdentityEvent,
-        Inception, KeySet, KeySignature, PublicKey, RevokeCredential, RotateControl, Signature,
-        SignedIdentityEvent, SignedInception, SignedOrdinaryEvent, apply_inception,
-        apply_ordinary_event, derive_assertion_key_id, derive_event_signature_target,
-        derive_inception_signature_target, derive_next_key_commitment,
+        AuthorizeAssertionKey, CommitCredential, CredentialHash, EventAuthorization,
+        IdentityAction, IdentityEvent, Inception, KeySet, KeySignature, PublicKey,
+        RevokeCredential, RotateControl, Signature, SignedIdentityEvent, SignedInception,
+        SignedOrdinaryEvent, apply_inception, apply_ordinary_event, derive_assertion_key_id,
+        derive_event_signature_target, derive_inception_signature_target,
+        derive_next_key_commitment,
     };
     use ed25519_dalek::{Signer, SigningKey};
     use time::macros::datetime;
     use uuid::Uuid;
 
     use super::*;
-    use crate::anchor::has_commitment;
+
+    fn has_commitment(history: &HistoryResult, hash: &CredentialHash) -> bool {
+        state_before_commitment(history, hash).is_ok()
+    }
 
     fn public_key(key: &SigningKey) -> PublicKey {
         PublicKey::from_ed25519_bytes(key.verifying_key().to_bytes())

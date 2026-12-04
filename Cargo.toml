@@ -7,9 +7,9 @@ publish = false
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-anchor-client = { git = "https://github.com/feron-id/anchor.git", rev = "99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b" }
-anchor-did = { git = "https://github.com/feron-id/anchor.git", rev = "99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b" }
-anchor-identity = { git = "https://github.com/feron-id/anchor.git", rev = "99f3ed2c6d25e6b85c5d5d1f8e8bed673615a58b" }
+anchor-client = { git = "https://github.com/feron-id/anchor.git", rev = "ff5cf5027c0b0e768850806d22926f1c3b2590b0" }
+anchor-did = { git = "https://github.com/feron-id/anchor.git", rev = "ff5cf5027c0b0e768850806d22926f1c3b2590b0" }
+anchor-identity = { git = "https://github.com/feron-id/anchor.git", rev = "ff5cf5027c0b0e768850806d22926f1c3b2590b0" }
 anyhow = "1.0.105"
 argon2 = "0.6.0"
 axum = "0.8.9"
