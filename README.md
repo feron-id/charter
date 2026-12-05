@@ -1,4 +1,4 @@
-# Charter
+# ![Charter](./meta/charter-banner.svg)
 
 **An issuance platform for verifiable credentials.**
 
