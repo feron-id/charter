@@ -174,20 +174,39 @@ pub(crate) fn detail(
                 @if revoked == Some(true) {
                     p { "This credential has been revoked." }
                 } @else if credential.committed_at.is_none() {
-                    p { "The download link becomes available once Anchor confirms the commitment." }
+                    p { "The claim link becomes available once Anchor confirms the commitment." }
                     form method="post" action=(format!("/credentials/{}/retry", credential.id)) {
                         button.action type="submit" { "Retry commitment" }
                     }
                 } @else if revoked.is_none() {
                     p { "Credential status is temporarily unavailable." }
-                } @else if let Some(expiration) = credential.download_expires_at.filter(|time| *time > OffsetDateTime::now_utc()) {
-                    @let link = format!("{origin}/claim/{}", credential.download_token);
-                    label for="download-link" { "Shareable download link" }
-                    input id="download-link" type="text" value=(&link) readonly;
-                    small { "Link expires " (timestamp(expiration)) }
-                    div { a.action href=(&link) { "Open download page" } }
                 } @else {
-                    p { "The download link has expired." }
+                    @let now = OffsetDateTime::now_utc();
+                    @let link = format!("{origin}/claim/{}", credential.download_token);
+                    @let expiration = credential.download_expires_at.filter(|time| *time > now);
+                    @let can_replace = credential.expires_at.is_none_or(|expiry| expiry > now);
+                    @if let Some(expiration) = expiration {
+                        label for="claim-link" { "Shareable claim link" }
+                        input id="claim-link" type="text" value=(&link) readonly;
+                        small { "Link expires " (timestamp(expiration)) }
+                    } @else {
+                        p { "The claim link has expired." }
+                    }
+                    @if expiration.is_some() || can_replace {
+                        div.delivery-actions {
+                            @if expiration.is_some() {
+                                a.action href=(&link) { "Open claim page" }
+                            }
+                            @if can_replace {
+                                form method="post" action=(format!("/credentials/{}/claim", credential.id)) {
+                                    input type="hidden" name="previous" value=(credential.download_token);
+                                    button.action.secondary[expiration.is_some()] type="submit" aria-describedby="replace-claim-hint" {
+                                        "Replace claim link"
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -202,7 +221,7 @@ pub(crate) fn detail(
                 }
                 dialog.revoke-dialog id="revoke-dialog" aria-labelledby="revoke-title" aria-describedby="revoke-description" {
                     h2 id="revoke-title" { "Revoke credential?" }
-                    p id="revoke-description" { "Revocation is permanent and disables the download link." }
+                    p id="revoke-description" { "Revocation is permanent and disables the claim link." }
                     div.revoke-actions {
                         form method="dialog" {
                             button.action type="submit" autofocus { "Cancel" }
@@ -258,28 +277,20 @@ fn commitment_status(committed: bool) -> Markup {
     }
 }
 
-pub(crate) fn claim(token: Uuid, origin: &str) -> Markup {
-    let claim_url = format!("{origin}/claim/{token}");
-    let qr_image = match QrCode::new(claim_url.as_bytes()) {
-        Ok(code) => Some(code.render::<svg::Color>().build()),
-        Err(error) => {
-            tracing::warn!(%error, "could not encode claim URL as a QR code");
-            None
-        }
-    };
-
+pub(crate) fn claim(token: Uuid, offer: &str) -> Markup {
     page(
         "Claim your credential",
         html! {
             main.claim-page {
                 h1 { "Claim your credential" }
-                @if let Some(image) = &qr_image {
+                @if let Ok(code) = QrCode::new(offer.as_bytes()) {
+                    @let image = code.render::<svg::Color>().build();
                     figure.claim-card {
-                        figcaption { "Scan with the Feron ID wallet" }
-                        div.claim-qr role="img" aria-label="Credential claim QR code" {
-                            // The renderer emits geometry from the QR matrix. Strip its XML declaration for HTML.
+                        figcaption { "Scan with an OpenID4VCI wallet" }
+                        div.claim-qr role="img" aria-label="OpenID4VCI credential offer QR code" {
                             (PreEscaped(image.split_once("?>").map_or(image.as_str(), |(_, svg)| svg)))
                         }
+                        a.action href=(offer) { "Open in wallet" }
                     }
                 }
                 a.action.claim-download href=(format!("/claim/{token}/credential.jwt")) { "Download JWT" }
@@ -324,19 +335,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn claim_page_offers_wallet_scan_and_jwt_download() {
+    fn claim_page_has_one_openid4vci_qr_and_debug_download() {
         let token = Uuid::from_u128(1);
-        let page = claim(token, "https://public.example:8443").into_string();
-        let expected =
-            QrCode::new(b"https://public.example:8443/claim/00000000-0000-0000-0000-000000000001")
-                .unwrap()
-                .render::<svg::Color>()
-                .build();
+        let offer = "openid-credential-offer://?credential_offer_uri=http%3A%2F%2F127.0.0.1%3A3000%2Fclaim%2F00000000-0000-0000-0000-000000000001%2Foffer";
+        let page = claim(token, offer).into_string();
+        assert!(page.contains("OpenID4VCI credential offer QR code"));
+        assert_eq!(page.matches("<svg").count(), 1);
+        let expected = QrCode::new(offer.as_bytes())
+            .unwrap()
+            .render::<svg::Color>()
+            .build();
 
         let (_, expected_svg) = expected.split_once("?>").unwrap();
         assert!(
             page.contains(expected_svg),
-            "claim page is missing an inline QR code for the configured public URL"
+            "claim page is missing the inline OpenID4VCI offer QR code"
         );
         assert!(!page.contains("data:image/"));
         assert!(

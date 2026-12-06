@@ -55,7 +55,7 @@ pub(crate) async fn router(config: Config) -> anyhow::Result<Router> {
 
     Ok(auth::routes()
         .route("/", get(dashboard::show))
-        .merge(credentials::routes())
+        .merge(credentials::routes(&app))
         .layer(DefaultBodyLimit::max(8192))
         .layer(sessions)
         .layer(middleware::from_fn(private_response))

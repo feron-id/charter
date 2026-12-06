@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE issued_credentials\nSET offer_code = NULL,\n    offer_access_token = $2,\n    offer_access_expires_at = LEAST(now() + interval '5 minutes', download_expires_at, expires_at)\nWHERE offer_code = $1 AND download_expires_at > now()\n  AND (expires_at IS NULL OR expires_at > now())\nRETURNING offer_access_token AS \"token!\",\n          ceil(extract(epoch FROM offer_access_expires_at - now()))::int AS \"expires_in!\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "token!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "offer_access_token"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "expires_in!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      null
+    ]
+  },
+  "hash": "04ac83200f2aaa58b7738e559743ab4783afcced79cc680cf22844c16a2c7127"
+}
