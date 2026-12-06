@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::{credential, db::Credential, views::credentials as views};
 
-use super::{App, Rejection, Route, database_error, not_found, operator, operator_write};
+use super::{App, Rejection, Route, claim, database_error, not_found, operator, operator_write};
 
 const UTC_MINUTE: &[time::format_description::BorrowedFormatItem<'_>] =
     format_description!("[year]-[month]-[day]T[hour]:[minute]");
@@ -25,6 +25,11 @@ struct IssueForm {
     expiration: String,
 }
 
+#[derive(Deserialize)]
+struct ReplaceClaimForm {
+    previous: Uuid,
+}
+
 /// Registers operator routes for issuance, credential records, and revocation.
 pub(super) fn routes() -> Router<App> {
     Router::new()
@@ -32,6 +37,7 @@ pub(super) fn routes() -> Router<App> {
         .route("/credentials", get(issued))
         .route("/credentials/{id}", get(detail))
         .route("/credentials/{id}/retry", post(retry))
+        .route("/credentials/{id}/claim", post(replace_claim))
         .route("/credentials/{id}/revoke", post(revoke))
 }
 
@@ -239,6 +245,30 @@ async fn revoke(
         )
             .into_response());
     }
+
+    Ok(Redirect::to(&format!("/credentials/{id}")).into_response())
+}
+
+async fn replace_claim(
+    State(app): State<App>,
+    session: Session,
+    headers: HeaderMap,
+    Path(id): Path<Uuid>,
+    Form(form): Form<ReplaceClaimForm>,
+) -> Route {
+    operator_write(&app, &session, &headers).await?;
+    let credential = app
+        .store
+        .find_credential(id)
+        .await
+        .map_err(database_error)?
+        .filter(|credential| credential.committed_at.is_some())
+        .ok_or_else(not_found)?;
+    claim::check_delivery(&app, &credential.jwt).await?;
+    app.store
+        .replace_claim(id, form.previous)
+        .await
+        .map_err(database_error)?;
 
     Ok(Redirect::to(&format!("/credentials/{id}")).into_response())
 }

@@ -416,6 +416,21 @@ button:hover { background: #f2f6f3; }
   color: #41564a;
 }
 
+.delivery-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2) var(--size-3);
+}
+
+.delivery-actions .secondary {
+  border-color: var(--line);
+  background: white;
+  color: var(--ink);
+}
+
+.delivery-actions .secondary:hover { background: #e9f2eb; }
+
 .delivery-panel p { margin: 0 0 var(--size-4); }
 .delivery-panel p:last-child { margin: 0; }
 

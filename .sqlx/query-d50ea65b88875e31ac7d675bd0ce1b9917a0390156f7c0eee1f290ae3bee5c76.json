@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE issued_credentials\nSET offer_code = COALESCE(offer_code, $2)\nWHERE download_token = $1 AND download_expires_at > now()\n  AND (expires_at IS NULL OR expires_at > now())\n  AND offer_access_token IS NULL\nRETURNING offer_code AS \"code!\"\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "code!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "offer_code"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "d50ea65b88875e31ac7d675bd0ce1b9917a0390156f7c0eee1f290ae3bee5c76"
+}

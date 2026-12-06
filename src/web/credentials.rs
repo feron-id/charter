@@ -1,5 +1,6 @@
 mod claim;
 mod issuance;
+mod openid;
 mod templates;
 
 use axum::{
@@ -31,10 +32,11 @@ impl IntoResponse for Rejection {
 }
 
 /// Combines the operator workflows and temporary public claim routes.
-pub(super) fn routes() -> Router<App> {
+pub(super) fn routes(app: &App) -> Router<App> {
     templates::routes()
         .merge(issuance::routes())
         .merge(claim::routes())
+        .merge(openid::routes(app))
 }
 
 async fn operator(app: &App, session: &Session) -> Result<(), Rejection> {

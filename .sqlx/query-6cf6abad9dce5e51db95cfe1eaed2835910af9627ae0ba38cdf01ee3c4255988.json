@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT jwt\nFROM issued_credentials\nWHERE offer_access_token = $1 AND offer_access_expires_at > now();\n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "jwt",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "issued_credentials",
+            "name": "jwt"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "6cf6abad9dce5e51db95cfe1eaed2835910af9627ae0ba38cdf01ee3c4255988"
+}

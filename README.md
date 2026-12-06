@@ -37,7 +37,8 @@ Paste the emitted TOML above `[accounts.operator]` in `charter.toml`.
 
 Open **Templates**, save a title and optional default validity period, then
 choose **Issue** and enter the recipient DID. **Issued credentials** shows the
-Anchor commitment status and a 15-minute download link once verified.
+Anchor commitment status and a 15-minute claim link once verified. Open the
+claim link to scan the OpenID4VCI offer with [Feron ID](https://github.com/feron-id/app).
 
 ```sh
 cargo run -- verify credential.jwt
